@@ -74,7 +74,16 @@ func (r *Route) Match(req *http.Request, match *RouteMatch) bool {
 			// The router must handle these cases correctly. For a GET request to "/users/abc" with "id" as "-2",
 			// The router should return a "Not Found" error as no route fully matches this request.
 			if match.MatchErr == ErrMethodMismatch {
-				match.MatchErr = nil
+				// A prefix matcher (regexpTypePrefix) — such as the one a
+				// route inherits from a parent PathPrefix/Subrouter — only
+				// confirms a path prefix, not the full path. A successful
+				// prefix match therefore must not clear a method mismatch
+				// recorded by a previous route; doing so would make a request
+				// to an existing path with a disallowed method degrade to a
+				// 404 instead of the correct 405.
+				if rr, ok := m.(*routeRegexp); !ok || rr.regexpType != regexpTypePrefix {
+					match.MatchErr = nil
+				}
 			}
 		}
 	}
